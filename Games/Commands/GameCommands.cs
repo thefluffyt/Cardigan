@@ -1,4 +1,5 @@
 ﻿using DSharpPlus.Commands;
+using DSharpPlus.Entities;
 
 namespace Cardagin.Games.Commands
 {
@@ -8,7 +9,8 @@ namespace Cardagin.Games.Commands
         [Command("start")]
         public async Task StartGame(CommandContext ctx, string gameName, bool autoJoin = true)
         {
-            if (!ctx.Channel.IsThread) {
+            if (!ctx.Channel.IsThread)
+            {
                 await ctx.RespondAsync("Please only start games in threads.");
                 return;
             }
@@ -56,7 +58,8 @@ namespace Cardagin.Games.Commands
             if (Bot.ActiveGames.ContainsKey(ctx.Channel))
             {
                 await Bot.ActiveGames[ctx.Channel].Join(ctx);
-            } else
+            }
+            else
             {
                 await ctx.RespondAsync("There is no active game in this channel to join.");
             }
@@ -68,7 +71,8 @@ namespace Cardagin.Games.Commands
             if (Bot.ActiveGames.ContainsKey(ctx.Channel))
             {
                 await Bot.ActiveGames[ctx.Channel].Leave(ctx);
-            } else
+            }
+            else
             {
                 await ctx.RespondAsync("There is no active game in this channel.");
             }
@@ -80,8 +84,32 @@ namespace Cardagin.Games.Commands
             if (Bot.ActiveGames.ContainsKey(ctx.Channel))
             {
                 await Bot.ActiveGames[ctx.Channel].Deal(ctx);
-            } else {
+            }
+            else
+            {
                 await ctx.RespondAsync("There is no active game in this channel to deal cards for.");
+            }
+        }
+
+        [Command("hand")]
+        public async Task ShowHand(CommandContext ctx)
+        {
+            var response = new DiscordInteractionResponseBuilder()
+                .AsEphemeral();
+
+            if (Bot.ActiveGames.TryGetValue(ctx.Channel, out Game? game))
+            {
+                if (game.GameType != GameType.EMPTY && game != null)
+                {
+                    await ctx.RespondAsync(Game.HandMessage(game, ctx.User.Id));
+                } else {
+                    await ctx.RespondAsync($"There is no card game being played in {ctx.Channel}");
+                    return;
+                }
+            } else {
+                response.WithContent($"There is no game in {ctx.Channel}");
+                await ctx.RespondAsync(response);
+                return;
             }
         }
     }

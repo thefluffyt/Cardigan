@@ -362,6 +362,9 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 
-# Hidden Variables
+# Config
 Config/config.json
+ServerConfig/
+
+# Misc
 /.idea/.idea.Cardagain/.idea

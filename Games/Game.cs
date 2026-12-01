@@ -3,6 +3,7 @@ using DSharpPlus.Commands;
 using Cardagin.Decks;
 using Microsoft.Extensions.Logging;
 using System.Collections.Immutable;
+using System.Text;
 
 namespace Cardagin.Games
 {
@@ -15,11 +16,12 @@ namespace Cardagin.Games
         public bool CanHotJoin { get; set; }
         public bool InProgress { get; set; } = false;
         public uint CurrentPlayer = 0;
+        public GameType GameType { get; set; }
         public Dictionary<ulong, Sessions.UserInfo> Players { get; set; } = new Dictionary<ulong, Sessions.UserInfo>();
         public Decks.Deck GameDeck { get; set; } = new EmptyDeck();
         public Decks.Deck DealerDeck { get; set; } = new EmptyDeck();
         public DiscordChannel? Channel { get; set; }
-
+        #region Commands
         public virtual void Start(CommandContext ctx)
         {
             DiscordChannel channel = ctx.Channel;
@@ -98,7 +100,21 @@ namespace Cardagin.Games
             Bot.Logger.LogInformation($"Initial cards dealt for {Name} in {ctx.Channel.Id}");
             GameDeck.Shuffle();
         }
+        #endregion
 
+        #region State Machine
+        public virtual void Next()
+        {
+
+        }
+
+        public virtual void Acknowledge()
+        {
+
+        }
+        #endregion
+
+        #region Hand
         public static int[] HandTotal(Game game, ulong userID)
         {
             ArgumentNullException.ThrowIfNull(game.Channel);
@@ -125,6 +141,18 @@ namespace Cardagin.Games
             res.Sort();
             return res;
         }
+
+        public static string HandMessage(Game game, ulong userID)
+        {
+            ArgumentNullException.ThrowIfNull(game.Channel);
+
+            StringBuilder sb = new StringBuilder();
+
+            sb.AppendLine("");
+
+            return sb.ToString();
+        }
+        #endregion
     }
 
     public class EmptyGame : Game
@@ -133,6 +161,7 @@ namespace Cardagin.Games
         {
             Name = "Empty Game";
             Description = "This is a placeholder game with no functionality.";
+            GameType = GameType.EMPTY;
         }
     }
 

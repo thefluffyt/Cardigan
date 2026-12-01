@@ -16,6 +16,7 @@ namespace Cardagin.Games
             MaxPlayers = 7;
             CanHotJoin = true;
             GameDeck = new Decks.StandardDeck();
+            GameType = GameType.BLACKJACK;
         }
 
         public override void Start(CommandContext ctx)

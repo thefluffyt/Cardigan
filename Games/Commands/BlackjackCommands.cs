@@ -8,11 +8,17 @@ namespace Cardagin.Games.Commands
     [Command("bj")]
     public class BlackjackCommands
     {
-        [Command("stall")]
-        public async Task Stall(CommandContext ctx)
+        [Command("stand")]
+        public async Task Stand(CommandContext ctx)
         {
-            await ctx.RespondAsync("You have chosen to stall your turn.");
-            // Placeholder implementation for stalling in blackjack
+            ulong userID = ctx.User.Id;
+            string username = ctx.User.Username;
+
+            Game game = Bot.ActiveGames[ctx.Channel];
+
+            await ctx.RespondAsync($"{username} has chosen to stand on {Game.HandTotal(game, userID)}");
+
+            game.Next();
         }
 
         [Command("hit")]
