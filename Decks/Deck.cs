@@ -36,7 +36,7 @@ namespace Cardagin.Decks
 
         public Card DrawCard(int n = 0)
         {
-            Card card = Cards[0];
+            Card card = Cards[n];
             Cards.RemoveAt(n);
             return card;
         }

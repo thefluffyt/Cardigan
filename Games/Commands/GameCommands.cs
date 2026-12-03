@@ -41,26 +41,26 @@ namespace Cardagin.Games.Commands
                 await ctx.RespondAsync($"Starting a new game of {game.Name}! For the game to begin there must be at least {game.MinPlayers} and at most {game.MaxPlayers}");
                 if (autoJoin) await game.Join(ctx, true);
             }
-
-            return;
-            // Placeholder implementation for starting a game
         }
 
         [Command("end")]
         public async Task EndGame(CommandContext ctx)
         {
-            await Bot.ActiveGames[ctx.Channel].End(ctx);
+            if (Bot.ActiveGames.TryGetValue(ctx.Channel, out Game? game))
+            {
+                await game.End(ctx);
+            } else {
+                await ctx.RespondAsync("There is no active game in the channel to end.");
+            }
         }
 
         [Command("join")]
         public async Task JoinGame(CommandContext ctx)
         {
-            if (Bot.ActiveGames.ContainsKey(ctx.Channel))
+            if (Bot.ActiveGames.TryGetValue(ctx.Channel, out Game? game))
             {
-                await Bot.ActiveGames[ctx.Channel].Join(ctx);
-            }
-            else
-            {
+                await game.Join(ctx);
+            } else {
                 await ctx.RespondAsync("There is no active game in this channel to join.");
             }
         }
@@ -68,12 +68,10 @@ namespace Cardagin.Games.Commands
         [Command("leave")]
         public async Task LeaveGame(CommandContext ctx)
         {
-            if (Bot.ActiveGames.ContainsKey(ctx.Channel))
+            if (Bot.ActiveGames.TryGetValue(ctx.Channel, out Game? game))
             {
-                await Bot.ActiveGames[ctx.Channel].Leave(ctx);
-            }
-            else
-            {
+                await game.Leave(ctx);
+            } else {
                 await ctx.RespondAsync("There is no active game in this channel.");
             }
         }
@@ -81,35 +79,22 @@ namespace Cardagin.Games.Commands
         [Command("deal")]
         public async Task DealCards(CommandContext ctx)
         {
-            if (Bot.ActiveGames.ContainsKey(ctx.Channel))
+            if (Bot.ActiveGames.TryGetValue(ctx.Channel, out Game? game))
             {
-                await Bot.ActiveGames[ctx.Channel].Deal(ctx);
-            }
-            else
-            {
+                await game.Deal(ctx);
+            } else {
                 await ctx.RespondAsync("There is no active game in this channel to deal cards for.");
             }
         }
 
         [Command("hand")]
-        public async Task ShowHand(CommandContext ctx)
+        public async Task ShowHand(CommandContext ctx, bool hidden = true)
         {
-            var response = new DiscordInteractionResponseBuilder()
-                .AsEphemeral();
-
             if (Bot.ActiveGames.TryGetValue(ctx.Channel, out Game? game))
             {
-                if (game.GameType != GameType.EMPTY && game != null)
-                {
-                    await ctx.RespondAsync(Game.HandMessage(game, ctx.User.Id));
-                } else {
-                    await ctx.RespondAsync($"There is no card game being played in {ctx.Channel}");
-                    return;
-                }
+                await game.ShowHand(ctx, hidden);
             } else {
-                response.WithContent($"There is no game in {ctx.Channel}");
-                await ctx.RespondAsync(response);
-                return;
+                await ctx.RespondAsync("There is no active game in this channel to show the hand for.");
             }
         }
     }

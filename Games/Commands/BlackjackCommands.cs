@@ -11,25 +11,35 @@ namespace Cardagin.Games.Commands
         [Command("stand")]
         public async Task Stand(CommandContext ctx)
         {
-            ulong userID = ctx.User.Id;
-            string username = ctx.User.Username;
+            if (Game.IsInGame(ctx, GameType.BLACKJACK))
+            {
+                Blackjack game = (Blackjack)Bot.ActiveGames[ctx.Channel];
 
-            Game game = Bot.ActiveGames[ctx.Channel];
-
-            await ctx.RespondAsync($"{username} has chosen to stand on {Game.HandTotal(game, userID)}");
-
-            game.Next();
+                await game.Stand(ctx);
+            }
         }
 
         [Command("hit")]
         public async Task Hit(CommandContext ctx)
         {
-            StringBuilder sb = new StringBuilder();
-            sb.AppendLine($"{ctx.User.Username} you have hit here is your new hand:");
-            //Display hand
-            //Display whether they have bust
+            if (Game.IsInGame(ctx, GameType.BLACKJACK))
+            {
+                Blackjack game = (Blackjack)Bot.ActiveGames[ctx.Channel];
 
-            await ctx.RespondAsync("");
+                await game.Hit(ctx);
+            }
         }
+        /* TODO: REWRITE CODE SO THAT SPLIT WORKS
+         * Requires player to have multiple decks and for hit and stand (and split if they draw another double) to work through them sequentially
+        [Command("split")]
+        public async Task Split(CommandContext ctx)
+        {
+            if (Game.IsInGame(ctx, GameType.BLACKJACK))
+            {
+                Blackjack game = (Blackjack)Bot.ActiveGames[ctx.Channel];
+
+                await game.Split(ctx);
+            }
+        }*/
     }
 }

@@ -15,12 +15,15 @@ namespace Cardagin.Games
         public int MinPlayers { get; set; }
         public bool CanHotJoin { get; set; }
         public bool InProgress { get; set; } = false;
-        public uint CurrentPlayer = 0;
+        public int CurrentPlayer = 0;
+        public ulong[] PlayerList { get; set; } = [];
         public GameType GameType { get; set; }
-        public Dictionary<ulong, Sessions.UserInfo> Players { get; set; } = new Dictionary<ulong, Sessions.UserInfo>();
+        public GameState GameState { get; set; } = GameState.INIT;
+        public Dictionary<ulong, Sessions.UserInfo> Players { get; set; } = [];
         public Decks.Deck GameDeck { get; set; } = new EmptyDeck();
         public Decks.Deck DealerDeck { get; set; } = new EmptyDeck();
         public DiscordChannel? Channel { get; set; }
+        
         #region Commands
         public virtual void Start(CommandContext ctx)
         {
@@ -44,25 +47,25 @@ namespace Cardagin.Games
         public async virtual Task Join(CommandContext ctx, bool autoJoin = false)
         {
             Game game = Bot.ActiveGames[ctx.Channel];
-            if (game.Players.Count >= game.MaxPlayers)
+            if (Players.Count >= MaxPlayers)
             {
                 await ctx.RespondAsync($"Sorry {ctx.User.Mention}, the game is already full.");
                 return;
             }
 
-            if (game.Players.ContainsKey(ctx.User.Id))
+            if (Players.ContainsKey(ctx.User.Id))
             {
                 await ctx.RespondAsync($"{ctx.User.Mention}, you have already joined the game.");
                 return;
             }
 
-            game.Players.Add(ctx.User.Id, new Sessions.UserInfo(ctx));
+            Players.Add(ctx.User.Id, new Sessions.UserInfo(ctx));
             Bot.Logger.LogInformation($"{ctx.User.Id} joined {Name} in {ctx.Channel}");
             if (autoJoin)
             {
-                await ctx.FollowupAsync($"{ctx.User.Mention} has joined the game! {game.MaxPlayers - game.Players.Count} slot{(game.MaxPlayers - game.Players.Count == 1 ? "" : "s")} left. {(game.MaxPlayers - game.Players.Count <= 0 ? " The game is now full no more players can join!" : "")} {(game.Players.Count - game.MinPlayers >= 0 ? "The game has the minimum required players and can now begin!" : "")}");
+                await ctx.FollowupAsync($"{ctx.User.Mention} has joined the game! {MaxPlayers - Players.Count} slot{(MaxPlayers - Players.Count == 1 ? "" : "s")} left. {(MaxPlayers - Players.Count <= 0 ? " The game is now full no more players can join!" : "")} {(Players.Count - MinPlayers >= 0 ? "The game has the minimum required players and can now begin!" : "")}");
             } else {
-                await ctx.RespondAsync($"{ctx.User.Mention} has joined the game! {game.MaxPlayers - game.Players.Count} slot{(game.MaxPlayers - game.Players.Count == 1 ? "" : "s")} left. {(game.MaxPlayers - game.Players.Count <= 0 ? " The game is now full no more players can join!" : "")} {(game.Players.Count - game.MinPlayers >= 0 ? "The game has the minimum required players and can now begin!" : "")}");
+                await ctx.RespondAsync($"{ctx.User.Mention} has joined the game! {MaxPlayers - Players.Count} slot{(MaxPlayers - Players.Count == 1 ? "" : "s")} left. {(MaxPlayers - Players.Count <= 0 ? " The game is now full no more players can join!" : "")} {(Players.Count - MinPlayers >= 0 ? "The game has the minimum required players and can now begin!" : "")}");
             }
         }
 
@@ -70,11 +73,11 @@ namespace Cardagin.Games
         {
             Game game = Bot.ActiveGames[ctx.Channel];
             Bot.Logger.LogDebug($"{ctx.User.Id} left {Name} in {ctx.Channel}");
-            if (game.Players.ContainsKey(ctx.User.Id))
+            if (Players.ContainsKey(ctx.User.Id))
             {
-                game.Players.Remove(ctx.User.Id);
+                Players.Remove(ctx.User.Id);
                 Bot.Logger.LogInformation($"{ctx.User.Id} left {Name} in {ctx.Channel}");
-                await ctx.RespondAsync($"{ctx.User.Mention} has left the game. {game.Players.Count} player{(game.Players.Count == 1 ? "" : "s")} remaining.");
+                await ctx.RespondAsync($"{ctx.User.Mention} has left the game. {Players.Count} player{(Players.Count == 1 ? "" : "s")} remaining.");
                 return;
             }
 
@@ -97,35 +100,61 @@ namespace Cardagin.Games
                 return;
             }
 
-            Bot.Logger.LogInformation($"Initial cards dealt for {Name} in {ctx.Channel.Id}");
             GameDeck.Shuffle();
+
+            PlayerList = [.. Players.Keys.Shuffle()];
+
+            Bot.Logger.LogInformation($"Initial cards dealt for {Name} in {ctx.Channel.Id}");
+        }
+
+        public async virtual Task ShowHand(CommandContext ctx, bool hidden)
+        {
+            var response = hidden ? new DiscordInteractionResponseBuilder().AsEphemeral() : new DiscordInteractionResponseBuilder();
+
+            if (Bot.ActiveGames.TryGetValue(ctx.Channel, out Game? game))
+            {
+                if (game.GameType != GameType.EMPTY && game != null)
+                {
+                    await ctx.RespondAsync(HandMessage(ctx.User.Id));
+                } else {
+                    await ctx.RespondAsync($"There is no card game being played in {ctx.Channel}");
+                    return;
+                }
+            } else {
+                response.WithContent($"There is no game in {ctx.Channel}");
+                await ctx.RespondAsync(response);
+                return;
+            }
         }
         #endregion
 
         #region State Machine
         public virtual void Next()
         {
-
+            CurrentPlayer++;
+            if (CurrentPlayer == PlayerList.Length)
+            {
+                CurrentPlayer -= PlayerList.Length;
+                NewRoundStarted();
+            }
         }
 
-        public virtual void Acknowledge()
-        {
+        public virtual void NewRoundStarted() { }
 
-        }
         #endregion
 
         #region Hand
-        public static int[] HandTotal(Game game, ulong userID)
+        public int[] HandTotal(ulong userID)
         {
-            ArgumentNullException.ThrowIfNull(game.Channel);
-            HashSet<int> total = new();
+            ArgumentNullException.ThrowIfNull(Channel);
+            HashSet<int> total = [0];
 
-            Deck hand = game.Players[userID].Decks[game.Channel];
+            Deck hand = Players[userID].Decks[Channel];
             
             foreach (Card card in hand.Cards)
             {
-                HashSet<int> cVal = card.GetCardValue(game).ToHashSet<int>();
-                HashSet<int> nTotal = new();
+                HashSet<int> cVal = [.. card.GetCardValue(this)];
+                HashSet<int> nTotal = [];
                 foreach (int tot in total)
                 {
                     foreach (int val in cVal)
@@ -137,20 +166,59 @@ namespace Cardagin.Games
                 total = nTotal;
             }
 
-            int[] res = total.ToArray();
+            int[] res = [.. total];
             res.Sort();
             return res;
         }
 
-        public static string HandMessage(Game game, ulong userID)
+        public string HandMessage(ulong userID)
         {
-            ArgumentNullException.ThrowIfNull(game.Channel);
+            ArgumentNullException.ThrowIfNull(Channel);
 
-            StringBuilder sb = new StringBuilder();
+            StringBuilder sb = new ();
 
-            sb.AppendLine("");
+            string[] handShorts = new string[Players[userID].Decks[Channel].Cards.Count];
+            for (int i = 0; i < handShorts.Length; i++)
+            {
+                handShorts[i] = Players[userID].Decks[Channel].Cards[i].GetShortCardName();
+            }
+
+            sb.AppendLine($"**{Players[userID].User.Username}'s** hand ({String.Join(", ", HandTotal(userID))}): ");
+
+            sb.AppendJoin(", ", handShorts);
 
             return sb.ToString();
+        }
+        #endregion
+
+        #region Game Checks
+        public static bool IsInGame(CommandContext ctx) 
+        {
+            if (Bot.ActiveGames.ContainsKey(ctx.Channel))
+            {
+                if (Bot.ActiveGames[ctx.Channel].Players.ContainsKey(ctx.User.Id))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static bool IsInGame(CommandContext ctx, GameType type)
+        {
+            if (Bot.ActiveGames.ContainsKey(ctx.Channel))
+            {
+                if (Bot.ActiveGames[ctx.Channel].GameType == type)
+                {
+                    if (Bot.ActiveGames[ctx.Channel].Players.ContainsKey(ctx.User.Id))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
         #endregion
     }
@@ -170,5 +238,12 @@ namespace Cardagin.Games
         EMPTY = -1,
         BLACKJACK,
         POKER
+    }
+
+    public enum GameState
+    {
+        INIT,
+        ACTIVE,
+        ENDING
     }
 }

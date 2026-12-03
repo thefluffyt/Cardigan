@@ -7,7 +7,7 @@ namespace Cardagin.Sessions
     public class UserInfo
     {
         public DiscordUser User { get; set; }
-        public Dictionary<DiscordChannel, Deck> Decks = new Dictionary<DiscordChannel, Deck>();
+        public Dictionary<DiscordChannel, Deck> Decks = [];
 
         public UserInfo(CommandContext ctx)
         {
